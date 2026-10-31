@@ -2,13 +2,11 @@ import { UserProfile, WorkoutProgram, WorkoutType, Exercise, TrainingLocation } 
 import { WORKOUT_PROGRAMS as DEFAULT_PROGRAMS } from '../data/workoutProgramData';
 
 export function generateAIWorkoutPrograms(profile: UserProfile): Record<'okt-a' | 'okt-b' | 'fri-okt', WorkoutProgram> {
-  const { age, gender, weightKg, goal, experience } = profile;
+  const { age, gender, goal, experience } = profile;
   const location: TrainingLocation = profile.location || 'senter';
 
   const isOlder = age >= 50;
   const isBeginner = experience === 'nybegynner';
-  const ageTag = age && age > 0 ? ` (${age} år)` : '';
-  const weightTag = weightKg && weightKg > 0 ? `, ${weightKg} kg` : '';
 
   // Determine rep scheme & sets based on age/experience
   const mainReps = isOlder || isBeginner ? '10–12' : '6–8';
@@ -20,8 +18,8 @@ export function generateAIWorkoutPrograms(profile: UserProfile): Record<'okt-a' 
   if (goal === 'lopere') {
     const oktA: WorkoutProgram = {
       id: 'okt-a',
-      title: `Økt A — Løpestyrke & Stabilitet${ageTag}`,
-      subtitle: `Tilpasset ${gender === 'mann' ? 'mann' : gender === 'kvinne' ? 'kvinne' : 'løper'}${weightTag} (${experience})`,
+      title: 'Økt A — Løpestyrke & Stabilitet',
+      subtitle: `Styrke for løpere • ${experience}`,
       estimatedTime: '45–50 minutter',
       focusAreas: ['Skadeforebygging', 'Akilles & Legger', 'Kjerne & Hoftestabilitet'],
       exercises: [
@@ -76,8 +74,8 @@ export function generateAIWorkoutPrograms(profile: UserProfile): Record<'okt-a' 
 
     const oktB: WorkoutProgram = {
       id: 'okt-b',
-      title: `Økt B — Ettbensstyrke & Kjerne${ageTag}`,
-      subtitle: `Tilpasset ${gender === 'mann' ? 'mann' : gender === 'kvinne' ? 'kvinne' : 'løper'}${weightTag} (${experience})`,
+      title: 'Økt B — Ettbensstyrke & Kjerne',
+      subtitle: `Styrke for løpere • ${experience}`,
       estimatedTime: '45–50 minutter',
       focusAreas: ['Ettbensbalanse', 'Lår & Sete', 'Overkropp & Holdning'],
       exercises: [
@@ -132,7 +130,7 @@ export function generateAIWorkoutPrograms(profile: UserProfile): Record<'okt-a' 
   if (goal === 'helse_styrke') {
     const oktA: WorkoutProgram = {
       id: 'okt-a',
-      title: `Økt A — Funksjonell Helse & Rygg${ageTag}`,
+      title: 'Økt A — Funksjonell Helse & Rygg',
       subtitle: `Generell helse & styrke • ${experience}`,
       estimatedTime: '40–45 minutter',
       focusAreas: ['Rygghelse', 'Holdning', 'Helkroppsstyrke'],
@@ -183,7 +181,7 @@ export function generateAIWorkoutPrograms(profile: UserProfile): Record<'okt-a' 
 
     const oktB: WorkoutProgram = {
       id: 'okt-b',
-      title: `Økt B — Skuldre, Ben & Stabilitet${ageTag}`,
+      title: 'Økt B — Skuldre, Ben & Stabilitet',
       subtitle: `Generell helse & styrke • ${experience}`,
       estimatedTime: '40–45 minutter',
       focusAreas: ['Skuldre', 'Benstyrke', 'Balanse'],
@@ -240,7 +238,7 @@ export function generateAIWorkoutPrograms(profile: UserProfile): Record<'okt-a' 
   if (goal === 'muskelvekst') {
     const oktA: WorkoutProgram = {
       id: 'okt-a',
-      title: `Økt A — Bryst, Rygg & Ben${ageTag}`,
+      title: 'Økt A — Bryst, Rygg & Ben',
       subtitle: `Muskelvekst & Styrke • ${experience}`,
       estimatedTime: '50–55 minutter',
       focusAreas: ['Bryst', 'Ryggbredde', 'Lårstyrke'],
@@ -291,7 +289,7 @@ export function generateAIWorkoutPrograms(profile: UserProfile): Record<'okt-a' 
 
     const oktB: WorkoutProgram = {
       id: 'okt-b',
-      title: `Økt B — Skuldre, Hamstrings & Triceps${ageTag}`,
+      title: 'Økt B — Skuldre, Hamstrings & Triceps',
       subtitle: `Muskelvekst & Styrke • ${experience}`,
       estimatedTime: '50–55 minutter',
       focusAreas: ['Skuldre', 'Hamstrings', 'Armer & Kjerne'],
@@ -347,7 +345,7 @@ export function generateAIWorkoutPrograms(profile: UserProfile): Record<'okt-a' 
   // 4. Goal: Vektnedgang & Kondisjonsstyrke
   const oktA: WorkoutProgram = {
     id: 'okt-a',
-    title: `Økt A — Høy Puls & Forbrenning${ageTag}`,
+    title: 'Økt A — Høy Puls & Forbrenning',
     subtitle: `Vektnedgang & Kondisjonsstyrke • ${experience}`,
     estimatedTime: '35–40 minutter',
     focusAreas: ['Forbrenning', 'Helkropps-tempo', 'Kjerne'],
@@ -398,7 +396,7 @@ export function generateAIWorkoutPrograms(profile: UserProfile): Record<'okt-a' 
 
   const oktB: WorkoutProgram = {
     id: 'okt-b',
-    title: `Økt B — Utfall, Push-ups & Kjerne-intervall${ageTag}`,
+    title: 'Økt B — Utfall, Push-ups & Kjerne-intervall',
     subtitle: `Vektnedgang & Kondisjonsstyrke • ${experience}`,
     estimatedTime: '35–40 minutter',
     focusAreas: ['Utholdenhet', 'Overkropp & Ben', 'Høy Puls'],

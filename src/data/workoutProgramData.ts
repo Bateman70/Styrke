@@ -282,9 +282,9 @@ export const WORKOUT_PROGRAMS: Record<'okt-a' | 'okt-b' | 'fri-okt', WorkoutProg
 };
 
 export const PROGRAM_GUIDE_INFO = {
-  title: 'Styrketreningsprogram for Løpere (55 år)',
+  title: 'Styrketreningsprogram for Løpere',
   description: 'Helkroppsprogram tilpasset tidsrammen på 30–40 minutter, med fokus på kjerne, rygg og bein.',
-  targetAudience: 'Skreddersydd for deg som er 55 år, har solid løpserfaring (halvmaraton/10K), og ønsker å bygge skadeforebyggende styrke uten å bli tung eller utslitt.',
+  targetAudience: 'Skreddersydd for deg som ønsker å bygge skadeforebyggende styrke uten å bli tung eller utslitt.',
   strategy: [
     {
       title: 'Struktur',

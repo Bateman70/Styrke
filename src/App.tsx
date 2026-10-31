@@ -312,9 +312,6 @@ export function App() {
                 </span>
                 <span className="text-slate-400 text-xs">
                   • {userProfile.location === 'hjemme' ? '🏠 Hjemmegym' : userProfile.location === 'kombinasjon' ? '🔄 Kombinasjon' : '🏋️‍♂️ Treningssenter'}
-                  {userProfile.age > 0 || userProfile.weightKg > 0
-                    ? ` (${[userProfile.age > 0 ? `${userProfile.age} år` : null, userProfile.weightKg > 0 ? `${userProfile.weightKg} kg` : null].filter(Boolean).join(', ')})`
-                    : ''}
                 </span>
               </div>
               <button
