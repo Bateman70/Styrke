@@ -61,11 +61,11 @@ app.use(express.json({ limit: '20mb' }));
 // API Endpoint: Upload / Save workout data for a sync code
 app.post('/api/sync', (req, res) => {
   try {
-    const { syncCode, logs, scheduleConfig, userProfile } = req.body;
+    const { syncCode, logs, scheduleConfig, userProfile, updatedAt } = req.body;
     const cleanCode = (syncCode || 'styrke55').trim().toLowerCase();
 
     syncDatabase[cleanCode] = {
-      updatedAt: new Date().toISOString(),
+      updatedAt: updatedAt || new Date().toISOString(),
       logs: Array.isArray(logs) ? logs : [],
       scheduleConfig,
       userProfile,

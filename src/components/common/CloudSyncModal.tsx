@@ -10,6 +10,8 @@ import {
   setSupabaseConfig,
   getActiveSyncKey,
   setActiveSyncKey,
+  getCloudflareWorkerUrl,
+  setCloudflareWorkerUrl,
 } from '../../utils/cloudSync';
 import { WorkoutLog, UserScheduleConfig, UserProfile } from '../../types/workout';
 import { getUserProfile, saveUserProfile } from '../../utils/storage';
@@ -36,6 +38,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
   
   const [supabaseUrl, setSupabaseUrl] = useState(() => getSupabaseConfig()?.url || '');
   const [supabaseKey, setSupabaseKey] = useState(() => getSupabaseConfig()?.anonKey || '');
+  const [cfWorkerUrl, setCfWorkerUrl] = useState(() => getCloudflareWorkerUrl());
 
   const activeProfile = userProfile || getUserProfile();
   const [myStrydeName, setMyStrydeName] = useState(() => activeProfile.myStrydeUsername || '');
@@ -55,6 +58,7 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
 
   const activeSkyId = getActiveSkyId();
   const currentSupabase = getSupabaseConfig();
+  const currentCfWorker = getCloudflareWorkerUrl();
 
   const handleCopySkyId = () => {
     if (activeSkyId) {
@@ -64,17 +68,35 @@ export const CloudSyncModal: React.FC<CloudSyncModalProps> = ({
     }
   };
 
+  const handleSaveCloudflare = () => {
+    setCloudflareWorkerUrl(cfWorkerUrl);
+    setStatusMsg({
+      type: 'success',
+      text: cfWorkerUrl.trim()
+        ? 'Cloudflare Worker-URL lagret! Synkronisering bruker nå Cloudflare D1.'
+        : 'Cloudflare Worker-URL fjernet.',
+    });
+  };
+
   const handleCopyMagicLink = () => {
+    const baseUrl = window.location.origin || 'https://styrke.onrender.com';
+    const targetCf = cfWorkerUrl.trim() || currentCfWorker;
+    if (targetCf) {
+      const magicUrl = `${baseUrl}/?cf_url=${encodeURIComponent(targetCf)}`;
+      navigator.clipboard.writeText(magicUrl);
+      setCopiedMagicLink(true);
+      setTimeout(() => setCopiedMagicLink(false), 2500);
+      return;
+    }
     const targetUrl = supabaseUrl.trim() || currentSupabase?.url || '';
     const targetKey = supabaseKey.trim() || currentSupabase?.anonKey || '';
     if (targetUrl && targetKey) {
-      const baseUrl = window.location.origin || 'https://styrke.onrender.com';
       const magicUrl = `${baseUrl}/?sb_url=${encodeURIComponent(targetUrl)}&sb_key=${encodeURIComponent(targetKey)}`;
       navigator.clipboard.writeText(magicUrl);
       setCopiedMagicLink(true);
       setTimeout(() => setCopiedMagicLink(false), 2500);
     } else {
-      setStatusMsg({ type: 'error', text: 'Legg inn Supabase URL og Anon Key først for å opprette lenken.' });
+      setStatusMsg({ type: 'error', text: 'Legg inn Cloudflare Worker URL eller Supabase URL og Anon Key først.' });
     }
   };
 
@@ -417,7 +439,7 @@ create policy "Allow public access" on public.workout_sync for all using (true) 
             )}
           </div>
 
-          {/* Optional Supabase DB Config Toggle */}
+          {/* Optional Cloudflare Worker / Supabase DB Config Toggle */}
           <div className="pt-2 border-t border-slate-800">
             <button
               type="button"
@@ -425,13 +447,38 @@ create policy "Allow public access" on public.workout_sync for all using (true) 
               className="flex items-center space-x-2 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors"
             >
               <Database className="w-4 h-4 text-emerald-400" />
-              <span>Avansert: Bruk egen Supabase Database {currentSupabase ? '🟢 (Aktiv)' : '(Valgfritt)'}</span>
+              <span>
+                Avansert: Skytjener ({currentCfWorker ? '🟠 Cloudflare D1 Aktiv' : currentSupabase ? '🟢 Supabase Aktiv' : 'Valgfritt'})
+              </span>
             </button>
 
             {showSupabase && (
               <div className="mt-3 p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3 animate-fadeIn">
+                <div className="space-y-2 pb-3 border-b border-slate-800">
+                  <p className="text-[11px] text-slate-300 font-semibold">
+                    Cloudflare Worker + D1 (Anbefalt, gratis)
+                  </p>
+                  <label className="block text-[10px] font-semibold text-slate-400">Cloudflare Worker URL</label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={cfWorkerUrl}
+                      onChange={(e) => setCfWorkerUrl(e.target.value)}
+                      placeholder="https://mystrength-sync.ditt-navn.workers.dev"
+                      className="flex-grow px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-lg text-xs font-mono text-slate-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveCloudflare}
+                      className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition-colors shrink-0"
+                    >
+                      Lagre CF
+                    </button>
+                  </div>
+                </div>
+
                 <p className="text-[11px] text-slate-400">
-                  Dersom du har et Supabase-prosjekt, kan du opprette tabellen <code>workout_sync</code> og legge inn URL og Anon Key her:
+                  Alternativt: Dersom du bruker Supabase, opprett tabellen <code>workout_sync</code> og legg inn URL og Anon Key her:
                 </p>
 
                 <div>

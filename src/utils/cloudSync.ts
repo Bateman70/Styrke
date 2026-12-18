@@ -56,19 +56,52 @@ function isValidSkyId(id: string): boolean {
   return typeof id === 'string' && id.trim().length >= 10;
 }
 
+function cleanUrl(url: string): string {
+  if (!url) return '';
+  return url.trim().replace(/\/+$/, '');
+}
+
 function cleanSupabaseUrl(url: string): string {
   if (!url) return '';
-  let cleaned = url.trim().replace(/\/$/, '');
+  let cleaned = cleanUrl(url);
   // Strip trailing /rest/v1 if the user copied the full PostgREST endpoint from Supabase dashboard
   cleaned = cleaned.replace(/\/rest\/v1\/?$/i, '');
   return cleaned;
+}
+
+const CF_WORKER_STORAGE_KEY = 'styrke_cf_worker_url';
+const DEFAULT_CLOUDFLARE_WORKER_URL = 'https://mystrength-sync.jostein-hareide.workers.dev';
+
+export function getCloudflareWorkerUrl(): string {
+  const stored = localStorage.getItem(CF_WORKER_STORAGE_KEY);
+  if (stored && stored.trim()) {
+    return cleanUrl(stored);
+  }
+  const envUrl = (import.meta as { env?: Record<string, string | undefined> }).env?.VITE_CLOUDFLARE_WORKER_URL;
+  return envUrl ? cleanUrl(envUrl) : DEFAULT_CLOUDFLARE_WORKER_URL;
+}
+
+export function setCloudflareWorkerUrl(url: string): void {
+  const cleaned = cleanUrl(url);
+  if (!cleaned) {
+    localStorage.removeItem(CF_WORKER_STORAGE_KEY);
+  } else {
+    localStorage.setItem(CF_WORKER_STORAGE_KEY, cleaned);
+  }
 }
 
 export function checkAndApplyUrlSupabaseConfig(): boolean {
   try {
     const searchParams = new URLSearchParams(window.location.search);
     const hashParams = new URLSearchParams(window.location.hash.includes('?') ? window.location.hash.split('?')[1] : '');
-    
+
+    const cfUrl = searchParams.get('cf_url') || hashParams.get('cf_url');
+    if (cfUrl) {
+      setCloudflareWorkerUrl(decodeURIComponent(cfUrl));
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return true;
+    }
+
     const sbUrl = searchParams.get('sb_url') || hashParams.get('sb_url') || searchParams.get('supabaseUrl');
     const sbKey = searchParams.get('sb_key') || hashParams.get('sb_key') || searchParams.get('supabaseKey');
 
@@ -219,7 +252,8 @@ export async function uploadToCloudDetails(
   syncCode: string,
   logs: WorkoutLog[],
   scheduleConfig?: UserScheduleConfig,
-  userProfile?: UserProfile
+  userProfile?: UserProfile,
+  customUpdatedAt?: string
 ): Promise<SyncResult> {
   const cleanCode = syncCode.trim().toLowerCase() || DEFAULT_SYNC_KEY;
   setActiveSyncKey(cleanCode);
@@ -227,13 +261,49 @@ export async function uploadToCloudDetails(
 
   const payload: CloudSyncPayload = {
     syncCode: cleanCode,
-    updatedAt: new Date().toISOString(),
+    updatedAt: customUpdatedAt || new Date().toISOString(),
     logs: minifiedLogs(logs),
     scheduleConfig,
     userProfile,
   };
 
   const stringifiedContent = JSON.stringify(payload);
+
+  // 0. Primary: Cloudflare Worker + D1 (if configured)
+  const cfWorkerUrl = getCloudflareWorkerUrl();
+  if (cfWorkerUrl) {
+    try {
+      const cfRes = await fetch(`${cfWorkerUrl}/api/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: stringifiedContent,
+      });
+
+      if (cfRes.ok) {
+        const json = await cfRes.json();
+        if (json && json.success) {
+          notifyStatus('synced');
+          return {
+            success: true,
+            message: json.message || `Lagret ${logs.length} økter i Cloudflare D1!`,
+          };
+        }
+      }
+      const errText = await cfRes.text();
+      notifyStatus('error');
+      return {
+        success: false,
+        message: `Cloudflare Worker feil (${cfRes.status}): ${errText.slice(0, 120)}`,
+      };
+    } catch (err: any) {
+      console.error('Cloudflare Worker upload error:', err);
+      notifyStatus('error');
+      return {
+        success: false,
+        message: `Cloudflare tilkoblingsfeil: ${err.message || err}`,
+      };
+    }
+  }
 
   // 1. Try Native App Server Sync API (/api/sync)
   try {
@@ -242,6 +312,7 @@ export async function uploadToCloudDetails(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         syncCode: cleanCode,
+        updatedAt: payload.updatedAt,
         logs: minifiedLogs(logs),
         scheduleConfig,
         userProfile,
@@ -384,6 +455,51 @@ export async function uploadToCloudDetails(
 export async function downloadFromCloudDetails(syncCode: string): Promise<SyncResult> {
   const cleanCode = syncCode.trim().toLowerCase() || DEFAULT_SYNC_KEY;
   notifyStatus('syncing');
+
+  // 0. Primary: Cloudflare Worker + D1 (if configured)
+  const cfWorkerUrl = getCloudflareWorkerUrl();
+  if (cfWorkerUrl) {
+    try {
+      const cfRes = await fetch(`${cfWorkerUrl}/api/sync/${encodeURIComponent(cleanCode)}`);
+      if (cfRes.ok) {
+        const json = await cfRes.json();
+        if (json && json.success && Array.isArray(json.logs)) {
+          notifyStatus('synced');
+          return {
+            success: true,
+            message: `Hentet ${json.logs.length} økter fra Cloudflare D1 for koden "${cleanCode}"!`,
+            payload: {
+              syncCode: cleanCode,
+              updatedAt: json.updatedAt,
+              logs: json.logs,
+              scheduleConfig: json.scheduleConfig,
+              userProfile: json.userProfile,
+            },
+          };
+        }
+      }
+      if (cfRes.status === 404) {
+        notifyStatus('error');
+        return {
+          success: false,
+          message: `Fant ingen lagret data i Cloudflare D1 for koden "${cleanCode}". Trykk "1. Last opp til skyen" først!`,
+        };
+      }
+      const errText = await cfRes.text();
+      notifyStatus('error');
+      return {
+        success: false,
+        message: `Cloudflare Worker feil (${cfRes.status}): ${errText.slice(0, 120)}`,
+      };
+    } catch (err: any) {
+      console.error('Cloudflare Worker download error:', err);
+      notifyStatus('error');
+      return {
+        success: false,
+        message: `Cloudflare tilkoblingsfeil: ${err.message || err}`,
+      };
+    }
+  }
 
   // 1. Try Native App Server Sync API (/api/sync/:code)
   try {
@@ -532,9 +648,10 @@ export async function uploadToCloud(
   syncCode: string,
   logs: WorkoutLog[],
   scheduleConfig?: UserScheduleConfig,
-  userProfile?: UserProfile
+  userProfile?: UserProfile,
+  customUpdatedAt?: string
 ): Promise<boolean> {
-  const res = await uploadToCloudDetails(syncCode, logs, scheduleConfig, userProfile);
+  const res = await uploadToCloudDetails(syncCode, logs, scheduleConfig, userProfile, customUpdatedAt);
   return res.success;
 }
 
@@ -546,10 +663,11 @@ export async function downloadFromCloud(syncCode: string): Promise<CloudSyncPayl
 export async function autoSaveToCloud(
   logs: WorkoutLog[],
   scheduleConfig?: UserScheduleConfig,
-  userProfile?: UserProfile
+  userProfile?: UserProfile,
+  customUpdatedAt?: string
 ): Promise<boolean> {
   const syncKey = getActiveSyncKey();
-  return uploadToCloud(syncKey, logs, scheduleConfig, userProfile);
+  return uploadToCloud(syncKey, logs, scheduleConfig, userProfile, customUpdatedAt);
 }
 
 export async function autoFetchFromCloud(): Promise<CloudSyncPayload | null> {

@@ -39,7 +39,59 @@ export function App() {
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   const [isWhatsNewOpen, setIsWhatsNewOpen] = useState(false);
 
-  // 1. Initial Load: Check for URL Supabase Config, load local logs, then silently auto-fetch cloud data
+  const DIRTY_SYNC_KEY = 'styrke_app_dirty_sync';
+
+  const persistAndSync = (updatedLogs: WorkoutLog[], profileToSync: UserProfile) => {
+    const updatedAt = new Date().toISOString();
+    saveStoredLogs(updatedLogs, updatedAt);
+    localStorage.setItem(DIRTY_SYNC_KEY, 'true');
+    autoSaveToCloud(updatedLogs, undefined, profileToSync, updatedAt).then((ok) => {
+      if (ok) {
+        localStorage.removeItem(DIRTY_SYNC_KEY);
+      }
+    });
+  };
+
+  const syncWithCloud = async () => {
+    const currentLocal = getStoredLogs();
+    const localUpdatedAt = localStorage.getItem('styrke_app_local_updated_at');
+
+    // If local changes failed to upload previously, retry upload instead of overwriting with stale cloud data
+    if (localStorage.getItem(DIRTY_SYNC_KEY) === 'true') {
+      const ok = await autoSaveToCloud(
+        currentLocal,
+        undefined,
+        getUserProfile(),
+        localUpdatedAt || undefined
+      );
+      if (ok) {
+        localStorage.removeItem(DIRTY_SYNC_KEY);
+      }
+      return;
+    }
+
+    const cloudData = await autoFetchFromCloud();
+    if (!cloudData) return;
+
+    const latestLocal = getStoredLogs();
+    const latestLocalUpdatedAt = localStorage.getItem('styrke_app_local_updated_at');
+    const hasOnlySeedLocal = latestLocal.every((l) => l.id.startsWith('seed-'));
+    const localTime = latestLocalUpdatedAt ? new Date(latestLocalUpdatedAt).getTime() : 0;
+    const cloudTime = cloudData.updatedAt ? new Date(cloudData.updatedAt).getTime() : 0;
+    const isCloudNewer = hasOnlySeedLocal || (localTime > 0 && cloudTime > localTime);
+
+    if (cloudData.logs && cloudData.logs.length > 0) {
+      const merged = mergeWorkoutLogs(latestLocal, cloudData.logs, isCloudNewer);
+      setLogs(merged);
+      saveStoredLogs(merged, isCloudNewer ? cloudData.updatedAt : latestLocalUpdatedAt || undefined);
+    }
+    if (cloudData.userProfile && isCloudNewer) {
+      setUserProfile(cloudData.userProfile);
+      saveUserProfile(cloudData.userProfile);
+    }
+  };
+
+  // 1. Initial Load: Check for URL Cloud Config, load local logs, then silently sync with cloud
   useEffect(() => {
     checkAndApplyUrlSupabaseConfig();
 
@@ -52,26 +104,7 @@ export function App() {
       setIsWhatsNewOpen(true);
     }
 
-    // Silent background fetch from cloud
-    autoFetchFromCloud().then((cloudData) => {
-      if (cloudData) {
-        const localUpdatedAt = localStorage.getItem('styrke_app_local_updated_at');
-        const isCloudNewer =
-          !localUpdatedAt ||
-          !cloudData.updatedAt ||
-          new Date(cloudData.updatedAt).getTime() >= new Date(localUpdatedAt).getTime();
-
-        if (cloudData.logs && cloudData.logs.length > 0) {
-          const currentLocal = getStoredLogs();
-          const merged = mergeWorkoutLogs(currentLocal, cloudData.logs, isCloudNewer);
-          setLogs(merged);
-          saveStoredLogs(merged, isCloudNewer ? cloudData.updatedAt : localUpdatedAt || undefined);
-        }
-        if (cloudData.userProfile && isCloudNewer) {
-          setUserProfile(cloudData.userProfile);
-          saveUserProfile(cloudData.userProfile);
-        }
-      }
+    syncWithCloud().finally(() => {
       isFirstLoad.current = false;
     });
   }, []);
@@ -81,29 +114,10 @@ export function App() {
     setIsWhatsNewOpen(false);
   };
 
-  // 2. Auto-fetch on window focus / tab switch
+  // 2. Auto-sync on window focus / tab switch
   useEffect(() => {
     const handleFocus = () => {
-      autoFetchFromCloud().then((cloudData) => {
-        if (cloudData) {
-          const localUpdatedAt = localStorage.getItem('styrke_app_local_updated_at');
-          const isCloudNewer =
-            !localUpdatedAt ||
-            !cloudData.updatedAt ||
-            new Date(cloudData.updatedAt).getTime() >= new Date(localUpdatedAt).getTime();
-
-          if (cloudData.logs && cloudData.logs.length > 0) {
-            const currentLocal = getStoredLogs();
-            const merged = mergeWorkoutLogs(currentLocal, cloudData.logs, isCloudNewer);
-            setLogs(merged);
-            saveStoredLogs(merged, isCloudNewer ? cloudData.updatedAt : localUpdatedAt || undefined);
-          }
-          if (cloudData.userProfile && isCloudNewer) {
-            setUserProfile(cloudData.userProfile);
-            saveUserProfile(cloudData.userProfile);
-          }
-        }
-      });
+      syncWithCloud();
     };
 
     const handleVisibility = () => {
@@ -122,10 +136,7 @@ export function App() {
   // Save logs locally and automatically trigger background cloud upload
   const handleSaveLogs = (updatedLogs: WorkoutLog[]) => {
     setLogs(updatedLogs);
-    saveStoredLogs(updatedLogs);
-    
-    // Automatic silent cloud save including profile
-    autoSaveToCloud(updatedLogs, undefined, userProfile);
+    persistAndSync(updatedLogs, userProfile);
   };
 
   // Save profile locally and trigger cloud save & optionally generate calendar schedule
@@ -142,11 +153,10 @@ export function App() {
     if (selectedDays && selectedDays.length > 0 && startDate) {
       updatedLogs = generateAutoSchedule(selectedDays, startDate, logs);
       setLogs(updatedLogs);
-      saveStoredLogs(updatedLogs);
       setActiveTab('calendar');
     }
 
-    autoSaveToCloud(updatedLogs, undefined, newProfile);
+    persistAndSync(updatedLogs, newProfile);
   };
 
   // Start a strength workout (Økt A or Økt B)
@@ -248,7 +258,8 @@ export function App() {
       const merged = mergeWorkoutLogs(currentLocal, payload.logs, true);
       setLogs(merged);
       saveStoredLogs(merged, payload.updatedAt);
-      autoSaveToCloud(merged, undefined, nextProfile);
+      localStorage.removeItem(DIRTY_SYNC_KEY);
+      autoSaveToCloud(merged, undefined, nextProfile, payload.updatedAt);
     }
     setActiveTab('calendar');
   };
