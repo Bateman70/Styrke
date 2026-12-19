@@ -278,29 +278,16 @@ create policy "Allow public access" on public.workout_sync for all using (true) 
         {/* Scrollable Body */}
         <div className="p-6 space-y-6 overflow-y-auto flex-grow">
           
-          {/* Supabase Active Notification */}
-          {currentSupabase && (
-            <div className="p-3.5 rounded-xl bg-emerald-950/40 border border-emerald-800/80 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center space-x-2 text-xs font-bold text-emerald-400">
-                  <Database className="w-4 h-4" />
-                  <span>Din Supabase-database er aktiv! 🟢</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleCopyMagicLink}
-                  className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-colors"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                  <span>{copiedMagicLink ? 'Lenke kopiert!' : 'Kopier hurtiglenke til Pixel'}</span>
-                </button>
-              </div>
-              <p className="text-[11px] text-emerald-200/90 leading-relaxed">
-                For å koble til Pixel-mobilen: Lim inn Supabase URL/Anon Key på Pixel, eller del hurtiglenken til Pixel-en!
-              </p>
+          {/* Clean user-friendly sync status banner */}
+          <div className="p-3.5 rounded-xl bg-emerald-950/30 border border-emerald-800/60 flex items-center justify-between gap-2">
+            <div className="flex items-center space-x-2 text-xs font-semibold text-emerald-300">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+              <span>Automatisk skysynk er aktiv</span>
             </div>
-          )}
+            <span className="text-[11px] text-slate-400">
+              Bruk samme kode på flere enheter
+            </span>
+          </div>
 
           {/* Sync Code Field */}
           <div>
@@ -318,7 +305,7 @@ create policy "Allow public access" on public.workout_sync for all using (true) 
               <Key className="w-4 h-4 text-slate-500 absolute left-3 top-3" />
             </div>
             <p className="text-[11px] text-slate-400 mt-1.5">
-              Bruk samme kode (f.eks. <strong>styrke55</strong>) på både iPhone, Pixel og PC.
+              Bruk samme kode (f.eks. <strong>styrke55</strong>) på alle enhetene dine for å synkronisere.
             </p>
           </div>
 
@@ -339,7 +326,7 @@ create policy "Allow public access" on public.workout_sync for all using (true) 
               className="p-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-bold text-xs border border-slate-700 transition-all flex flex-col items-center justify-center space-y-2 disabled:opacity-50"
             >
               <CloudDownload className="w-6 h-6 text-cyan-400" />
-              <span>2. Hent fra skyen (på Pixel/PC)</span>
+              <span>2. Hent fra skyen</span>
             </button>
           </div>
 

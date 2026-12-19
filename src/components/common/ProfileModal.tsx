@@ -12,7 +12,8 @@ interface ProfileModalProps {
     profile: UserProfile,
     generatedPrograms?: Record<string, WorkoutProgram>,
     selectedDays?: number[],
-    startDate?: string
+    startDate?: string,
+    scheduleOptions?: { weeks?: number; endDate?: string }
   ) => void;
   onClose: () => void;
 }
@@ -42,6 +43,8 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ currentProfile, onSa
 
   // Schedule setup state for step 3 activation
   const [startDate, setStartDate] = useState<string>(() => format(new Date(), 'yyyy-MM-dd'));
+  const [planWeeks, setPlanWeeks] = useState<number>(12);
+  const [endDate, setEndDate] = useState<string>('');
   const [selectedDays, setSelectedDays] = useState<number[]>(() => {
     return daysPerWeek === 3 ? [1, 3, 5] : [1, 4];
   });
@@ -154,7 +157,10 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ currentProfile, onSa
     };
 
     const programs = previewPrograms || generateAIWorkoutPrograms(updatedProfile);
-    onSaveProfile(updatedProfile, programs, selectedDays, startDate);
+    onSaveProfile(updatedProfile, programs, selectedDays, startDate, {
+      weeks: planWeeks,
+      endDate: endDate.trim() || undefined,
+    });
     onClose();
   };
 
@@ -649,6 +655,57 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ currentProfile, onSa
                         );
                       })}
                     </div>
+                  </div>
+                </div>
+
+                {/* Plan Duration (Weeks or End Date) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-400 mb-1">
+                      Varighet (antall uker):
+                    </label>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {[6, 12, 16, 24].map((w) => (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={() => {
+                            setPlanWeeks(w);
+                            setEndDate('');
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-all ${
+                            !endDate && planWeeks === w
+                              ? 'bg-blue-600 text-white border-blue-500'
+                              : 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-700'
+                          }`}
+                        >
+                          {w} uker
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPlanWeeks((prev) => Math.min(52, prev + 4));
+                          setEndDate('');
+                        }}
+                        className="px-2.5 py-1 rounded-lg text-xs font-bold border bg-slate-900 text-cyan-400 border-slate-800 hover:border-cyan-500/50 transition-all"
+                      >
+                        +4 uker ({planWeeks})
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-400 mb-1">
+                      Eller sett sluttdato (valgfritt):
+                    </label>
+                    <input
+                      type="date"
+                      value={endDate}
+                      min={startDate}
+                      onChange={(e) => setEndDate(e.target.value)}
+                      className="w-full px-3 py-1.5 bg-slate-900 border border-slate-800 rounded-xl text-slate-100 font-bold text-xs focus:outline-none focus:border-blue-500"
+                    />
                   </div>
                 </div>
               </div>

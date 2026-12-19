@@ -5,7 +5,11 @@ import { nb } from 'date-fns/locale';
 import { DatePickerModal } from '../common/DatePickerModal';
 
 interface AutoSchedulerModalProps {
-  onGenerate: (selectedDays: number[], startDate: string) => void;
+  onGenerate: (
+    selectedDays: number[],
+    startDate: string,
+    options?: { weeks?: number; endDate?: string }
+  ) => void;
   onClose: () => void;
 }
 
@@ -24,6 +28,8 @@ export const AutoSchedulerModal: React.FC<AutoSchedulerModalProps> = ({ onGenera
   const [startDate, setStartDate] = useState<string>(
     format(startOfWeek(new Date(), { weekStartsOn: 1 }), 'yyyy-MM-dd')
   );
+  const [planWeeks, setPlanWeeks] = useState<number>(12);
+  const [endDate, setEndDate] = useState<string>('');
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
   const toggleDay = (dayId: number) => {
@@ -38,7 +44,10 @@ export const AutoSchedulerModal: React.FC<AutoSchedulerModalProps> = ({ onGenera
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onGenerate(selectedDays, startDate);
+    onGenerate(selectedDays, startDate, {
+      weeks: planWeeks,
+      endDate: endDate.trim() || undefined,
+    });
     onClose();
   };
 
@@ -134,9 +143,52 @@ export const AutoSchedulerModal: React.FC<AutoSchedulerModalProps> = ({ onGenera
             </button>
           </div>
 
+          {/* Duration & Optional End Date */}
+          <div className="space-y-2">
+            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+              Varighet (antall uker) eller sluttdato
+            </label>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[6, 12, 16, 24].map((w) => (
+                <button
+                  key={w}
+                  type="button"
+                  onClick={() => {
+                    setPlanWeeks(w);
+                    setEndDate('');
+                  }}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                    !endDate && planWeeks === w
+                      ? 'bg-blue-600 text-white border-blue-500'
+                      : 'bg-slate-950 text-slate-400 border-slate-800 hover:border-slate-700'
+                  }`}
+                >
+                  {w} uker
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setPlanWeeks((prev) => Math.min(52, prev + 4));
+                  setEndDate('');
+                }}
+                className="px-2.5 py-1.5 rounded-lg text-xs font-bold border bg-slate-950 text-cyan-400 border-slate-800 hover:border-cyan-500/50 transition-all"
+              >
+                +4 uker ({planWeeks})
+              </button>
+            </div>
+            <input
+              type="date"
+              value={endDate}
+              min={startDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-slate-100 text-xs font-semibold focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
           {/* Info Banner */}
           <div className="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 text-xs text-slate-400 leading-relaxed">
-            💡 Planen vil opprette styrkeøkter på dine valgte dager i 6 uker fremover. Du kan når som helst endre eller flytte enkeltøkter i kalenderen.
+            💡 Planen vil opprette styrkeøkter på dine valgte dager {endDate ? `frem til ${endDate}` : `i ${planWeeks} uker fremover`}. Du kan når som helst endre eller flytte enkeltøkter i kalenderen.
           </div>
 
           {/* Actions */}

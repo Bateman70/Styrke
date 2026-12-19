@@ -275,15 +275,16 @@ function getInitialSeedLogs(): WorkoutLog[] {
   return logs;
 }
 
-// Generate auto schedule logs for N weeks based on user-selected days of week
+// Generate auto schedule logs for N weeks (default 12) or up to an optional endDate
 export const generateAutoSchedule = (
   selectedDays: number[],
   startDateStr: string,
-  existingLogs: WorkoutLog[]
+  existingLogs: WorkoutLog[],
+  options?: { weeks?: number; endDate?: string }
 ): WorkoutLog[] => {
   const startDate = new Date(startDateStr);
   const weekStart = startOfWeek(startDate, { weekStartsOn: 1 });
-  
+
   // 100% preserve all real completed logs, and remove all demo ("seed-") logs
   const completedLogs = existingLogs.filter((l) => l.status === 'completed' && !l.id.startsWith('seed-'));
   const newLogs: WorkoutLog[] = [...completedLogs];
@@ -291,12 +292,24 @@ export const generateAutoSchedule = (
   let currentType: WorkoutType = 'okt-a';
 
   const normalizedDays = selectedDays.map((d) => (d === 0 ? 7 : d)).sort((a, b) => a - b);
+  const endDateStr = options?.endDate?.trim() || '';
+  const maxWeeks = endDateStr ? 52 : Math.max(1, Math.min(52, options?.weeks ?? 12));
 
-  for (let week = 0; week < 6; week++) {
+  for (let week = 0; week < maxWeeks; week++) {
+    let reachedEnd = false;
     for (const dayNum of normalizedDays) {
       const dayOffset = dayNum - 1;
       const workoutDate = addDays(weekStart, week * 7 + dayOffset);
       const dateStr = format(workoutDate, 'yyyy-MM-dd');
+
+      if (endDateStr && dateStr > endDateStr) {
+        reachedEnd = true;
+        continue;
+      }
+
+      if (dateStr < startDateStr) {
+        continue;
+      }
 
       const alreadyCompleted = completedLogs.find((l) => isSameDay(new Date(l.date), workoutDate));
       if (!alreadyCompleted) {
@@ -310,6 +323,7 @@ export const generateAutoSchedule = (
 
       currentType = currentType === 'okt-a' ? 'okt-b' : 'okt-a';
     }
+    if (reachedEnd) break;
   }
 
   const cleaned = cleanAndDeduplicateLogs(newLogs);

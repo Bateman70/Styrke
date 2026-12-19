@@ -144,14 +144,15 @@ export function App() {
     newProfile: UserProfile,
     generatedPrograms?: Record<string, WorkoutProgram>,
     selectedDays?: number[],
-    startDate?: string
+    startDate?: string,
+    scheduleOptions?: { weeks?: number; endDate?: string }
   ) => {
     setUserProfile(newProfile);
     saveUserProfile(newProfile);
 
     let updatedLogs = logs;
     if (selectedDays && selectedDays.length > 0 && startDate) {
-      updatedLogs = generateAutoSchedule(selectedDays, startDate, logs);
+      updatedLogs = generateAutoSchedule(selectedDays, startDate, logs, scheduleOptions);
       setLogs(updatedLogs);
       setActiveTab('calendar');
     }
@@ -239,8 +240,12 @@ export function App() {
   };
 
   // Auto Schedule generation with custom selected days
-  const handleGenerateAutoSchedule = (selectedDays: number[], startDate: string) => {
-    const newLogs = generateAutoSchedule(selectedDays, startDate, logs);
+  const handleGenerateAutoSchedule = (
+    selectedDays: number[],
+    startDate: string,
+    scheduleOptions?: { weeks?: number; endDate?: string }
+  ) => {
+    const newLogs = generateAutoSchedule(selectedDays, startDate, logs, scheduleOptions);
     handleSaveLogs(newLogs);
     setActiveTab('calendar');
   };
